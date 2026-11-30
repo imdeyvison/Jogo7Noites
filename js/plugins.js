@@ -15,5 +15,6 @@ var $plugins =
 {"name":"EliMZ_Zoom","status":true,"description":"♦1.3.1♦ Add the default zoom feature to plugin command.","parameters":{"persistentZoomSw":"8"}},
 {"name":"EsticarTela","status":true,"description":"Compensa a escala do Windows (125%/150%) e preenche a janela sem barras pretas.","parameters":{}},
 {"name":"TecladoDeSelecao","status":true,"description":"Permite digitar o nome do personagem diretamente usando o teclado do computador.","parameters":{}},
-{"name":"WADSMovimentação","status":true,"description":"Habilita as teclas W, A, S e D para movimentação e navegação nos menus.","parameters":{}}
+{"name":"WADSMovimentação","status":true,"description":"Habilita as teclas W, A, S e D para movimentação e navegação nos menus.","parameters":{}},
+{"name":"BotaoVoltar","status":true,"description":"Altera a cor do botão de voltar (cancel) em todo o sistema.","parameters":{"red":"180","green":"-60","blue":"-60","gray":"0"}}
 ];

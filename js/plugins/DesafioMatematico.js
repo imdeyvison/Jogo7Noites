@@ -28,7 +28,7 @@
         );
     };
 
-// ============================================================
+    // ============================================================
     // BOTÃO "RESOLVER QUESTÃO" EM 2 LINHAS E MAIS ALTO
     // ============================================================
 
@@ -91,6 +91,7 @@
             _actorCommandDrawItem.call(this, index);
         }
     };
+
     // ============================================================
     // JANELA DA QUESTÃO
     // ============================================================
@@ -105,76 +106,75 @@
     Window_MathQuestion.prototype.constructor =
         Window_MathQuestion;
 
-        Window_MathQuestion.prototype.initialize = function(rect) {
+    Window_MathQuestion.prototype.initialize = function(rect) {
 
-            this._question = "";
-            this._answers = [];
-            this._correctAnswer = 0;
-        
-            Window_Command.prototype.initialize.call(
-                this,
-                rect
-            );
-        };
+        this._question = "";
+        this._answers = [];
+        this._correctAnswer = 0;
+    
+        Window_Command.prototype.initialize.call(
+            this,
+            rect
+        );
+    };
 
-        Window_MathQuestion.prototype.setQuestion =
-        function(questionData) {
-    
-            this._question =
-                questionData.question;
-    
-            this._answers =
-                questionData.answers;
-    
-            this._correctAnswer =
-                questionData.correct;
-    
-    
-            // Reconstrói os comandos da janela
-            this.refresh();
-    
-            this.select(1);
-        };
+    Window_MathQuestion.prototype.setQuestion =
+    function(questionData) {
+
+        this._question =
+            questionData.question;
+
+        this._answers =
+            questionData.answers;
+
+        this._correctAnswer =
+            questionData.correct;
+
+        // Reconstrói os comandos da janela
+        this.refresh();
+
+        this.select(1);
+    };
 
     Window_MathQuestion.prototype.makeCommandList =
-        function() {
+    function() {
 
-            this.addCommand(
-                this._question,
-                "question",
-                false
-            );
+        this.addCommand(
+            this._question,
+            "question",
+            false
+        );
 
-            this.addCommand(
-                "A) " + this._answers[0],
-                "answer",
-                true
-            );
+        this.addCommand(
+            "A) " + this._answers[0],
+            "answer",
+            true
+        );
 
-            this.addCommand(
-                "B) " + this._answers[1],
-                "answer",
-                true
-            );
+        this.addCommand(
+            "B) " + this._answers[1],
+            "answer",
+            true
+        );
 
-            this.addCommand(
-                "C) " + this._answers[2],
-                "answer",
-                true
-            );
+        this.addCommand(
+            "C) " + this._answers[2],
+            "answer",
+            true
+        );
 
-            this.addCommand(
-                "D) " + this._answers[3],
-                "answer",
-                true
-            );
-        };
+        this.addCommand(
+            "D) " + this._answers[3],
+            "answer",
+            true
+        );
+    };
 
     // ============================================================
     // MODIFICAÇÕES PARA SUPORTAR MULTILINHAS (APENAS 3 MÉTODOS)
     // ============================================================
 
-    // 1. Define altura do item 0 (pergunta) como 6 linhas
+    // 1. Define altura do item 0 (pergunta) como 8 linhas
     Window_MathQuestion.prototype.itemHeight = function(index) {
         if (index === 0) {
             return this.lineHeight() * 8;
@@ -182,7 +182,7 @@
         return Window_Selectable.prototype.itemHeight.call(this);
     };
 
-    // 2. Reposiciona as opções (A, B, C, D) logo abaixo das 5 linhas da pergunta
+    // 2. Reposiciona as opções (A, B, C, D) logo abaixo das 8 linhas da pergunta
     Window_MathQuestion.prototype.itemRect = function(index) {
         const rect = Window_Selectable.prototype.itemRect.call(this, index);
         if (index > 0) {
@@ -192,23 +192,22 @@
         return rect;
     };
 
-    // 3. Usa drawTextEx na pergunta para quebrar linhas automaticamente
-// 3. Função que quebra a linha automaticamente e desenha a pergunta
-Window_MathQuestion.prototype.drawItem = function(index) {
-    if (index === 0) {
-        const rect = this.itemLineRect(index);
-        this.resetFontSettings();
-        
-        // Insere quebras de linha (\n) para não ultrapassar a largura da janela
-        const formattedText = this.wrapText(this._question, rect.width);
-        
-        this.drawTextEx(formattedText, rect.x, rect.y, rect.width);
-    } else {
-        Window_Command.prototype.drawItem.call(this, index);
-    }
-};
+    // 3. Função que quebra a linha automaticamente e desenha a pergunta
+    Window_MathQuestion.prototype.drawItem = function(index) {
+        if (index === 0) {
+            const rect = this.itemLineRect(index);
+            this.resetFontSettings();
+            
+            // Insere quebras de linha (\n) para não ultrapassar a largura da janela
+            const formattedText = this.wrapText(this._question, rect.width);
+            
+            this.drawTextEx(formattedText, rect.x, rect.y, rect.width);
+        } else {
+            Window_Command.prototype.drawItem.call(this, index);
+        }
+    };
 
-// Método auxiliar para calcular e inserir \n onde o texto ultrapassar a largura
+    // Método auxiliar para calcular e inserir \n onde o texto ultrapassar a largura
     Window_MathQuestion.prototype.wrapText = function(text, maxWidth) {
         if (!text) return "";
         const words = text.split(" ");
@@ -230,6 +229,10 @@ Window_MathQuestion.prototype.drawItem = function(index) {
         return result;
     };
 
+    // Garante que o botão de voltar na tela reconheça que esta janela pode ser cancelada
+    Window_MathQuestion.prototype.isCancelEnabled = function() {
+        return Window_Command.prototype.isCancelEnabled.call(this);
+    };
 
     // ============================================================
     // CRIA A JANELA NA BATALHA
@@ -246,11 +249,9 @@ Window_MathQuestion.prototype.drawItem = function(index) {
             this.createMathQuestionWindow();
         };
 
-
     Scene_Battle.prototype.createMathQuestionWindow =
         function() {
 
-       
             const width = 1350;
             const height = 550;
 
@@ -278,11 +279,15 @@ Window_MathQuestion.prototype.drawItem = function(index) {
                 this.onMathAnswer.bind(this)
             );
 
+            this._mathQuestionWindow.setHandler(
+                "cancel",
+                this.onMathCancel.bind(this)
+            );
+
             this.addWindow(
                 this._mathQuestionWindow
             );
         };
-
 
     // ============================================================
     // LIGA O BOTÃO À JANELA
@@ -301,7 +306,6 @@ Window_MathQuestion.prototype.drawItem = function(index) {
                 this.commandMathQuestion.bind(this)
             );
         };
-
 
     // ============================================================
     // ABRE A QUESTÃO
@@ -341,10 +345,10 @@ Window_MathQuestion.prototype.drawItem = function(index) {
     };
 
     // ============================================================
-// INIMIGO SELECIONADO
-// ============================================================
+    // INIMIGO SELECIONADO
+    // ============================================================
 
-Scene_Battle.prototype.onMathEnemyOk =
+    Scene_Battle.prototype.onMathEnemyOk =
     function() {
 
         // =====================================================
@@ -354,11 +358,9 @@ Scene_Battle.prototype.onMathEnemyOk =
         const enemy =
             this._enemyWindow.enemy();
 
-
         // Guarda o inimigo
         this._mathTarget =
             enemy;
-
 
         // =====================================================
         // DESCOBRE O ID DO INIMIGO
@@ -366,7 +368,6 @@ Scene_Battle.prototype.onMathEnemyOk =
 
         const enemyId =
             enemy.enemyId();
-
 
         console.log(
             "Inimigo selecionado:",
@@ -378,7 +379,6 @@ Scene_Battle.prototype.onMathEnemyOk =
             enemyId
         );
 
-
         // =====================================================
         // BUSCA O BANCO DE QUESTÕES
         // =====================================================
@@ -388,7 +388,7 @@ Scene_Battle.prototype.onMathEnemyOk =
 
         console.log(
             "BANCO COMPLETO DO INIMIGO:",
-                questions
+            questions
         );
 
         // =====================================================
@@ -408,7 +408,6 @@ Scene_Battle.prototype.onMathEnemyOk =
 
             return;
         }
-
 
         // =====================================================
         // SORTEIA UMA QUESTÃO DO BANCO DO INIMIGO
@@ -440,7 +439,6 @@ Scene_Battle.prototype.onMathEnemyOk =
             question.question
         );
 
-
         // =====================================================
         // FECHA A SELEÇÃO DE INIMIGO
         // =====================================================
@@ -448,7 +446,6 @@ Scene_Battle.prototype.onMathEnemyOk =
         this._enemyWindow.hide();
 
         this._enemyWindow.deactivate();
-
 
         // =====================================================
         // RESTAURA OS HANDLERS
@@ -464,7 +461,6 @@ Scene_Battle.prototype.onMathEnemyOk =
             this._mathEnemyCancelHandler
         );
 
-
         // =====================================================
         // ENVIA A QUESTÃO PARA A JANELA
         // =====================================================
@@ -472,7 +468,6 @@ Scene_Battle.prototype.onMathEnemyOk =
         this._mathQuestionWindow.setQuestion(
             question
         );
-
 
         // =====================================================
         // ABRE A QUESTÃO
@@ -485,189 +480,220 @@ Scene_Battle.prototype.onMathEnemyOk =
         this._mathQuestionWindow.select(1);
     };
 
+    // ============================================================
+    // CANCELAR SELEÇÃO DE INIMIGO
+    // ============================================================
 
-// ============================================================
-// CANCELAR SELEÇÃO DE INIMIGO
-// ============================================================
+    Scene_Battle.prototype.onMathEnemyCancel =
+    function() {
 
-Scene_Battle.prototype.onMathEnemyCancel =
-function() {
+        // Fecha a seleção
+        this._enemyWindow.hide();
+        this._enemyWindow.deactivate();
 
-    // Fecha a seleção
-    this._enemyWindow.hide();
-    this._enemyWindow.deactivate();
+        // Restaura os handlers originais
+        this._enemyWindow.setHandler(
+            "ok",
+            this._mathEnemyOkHandler
+        );
 
-    // Restaura os handlers originais
-    this._enemyWindow.setHandler(
-        "ok",
-        this._mathEnemyOkHandler
-    );
+        this._enemyWindow.setHandler(
+            "cancel",
+            this._mathEnemyCancelHandler
+        );
 
-    this._enemyWindow.setHandler(
-        "cancel",
-        this._mathEnemyCancelHandler
-    );
+        // Sai do modo de seleção
+        this._mathSelectingTarget = false;
 
-    // Sai do modo de seleção
-    this._mathSelectingTarget = false;
-
-    // Volta para o menu do protagonista
-    this._actorCommandWindow.show();
-    this._actorCommandWindow.activate();
-};
+        // Volta para o menu do protagonista
+        this._actorCommandWindow.show();
+        this._actorCommandWindow.activate();
+    };
 
     // ============================================================
     // VERIFICA A RESPOSTA
     // ============================================================
 
     Scene_Battle.prototype.onMathAnswer =
-function() {
+    function() {
 
-    const index =
-        this._mathQuestionWindow.index();
+        const index =
+            this._mathQuestionWindow.index();
 
-    const answerIndex = index - 1;
+        const answerIndex = index - 1;
 
-    const actor =
-        BattleManager.actor();
+        const actor =
+            BattleManager.actor();
 
-    const enemy =
-        this._mathTarget;
+        const enemy =
+            this._mathTarget;
 
+        // =====================================================
+        // RESPOSTA CORRETA
+        // =====================================================
 
-    // =====================================================
-    // RESPOSTA CORRETA
-    // =====================================================
+        if (
+            answerIndex ===
+            this._mathQuestionWindow._correctAnswer
+        ) {
 
-    if (
-        answerIndex ===
-        this._mathQuestionWindow._correctAnswer
-    ) {
-
-        $gameMessage.add(
-            "Resposta correta!"
-        );
-
-        $gameMessage.add(
-            "CRÍTICO! Ataque matemático!"
-        );
-
-
-        if (actor && enemy && !enemy.isDead()) {
-
-            // =================================================
-            // CRIA A AÇÃO DO PROTAGONISTA
-            // =================================================
-
-            const action =
-                new Game_Action(actor);
-
-            action.setSkill(4);
-
-            action.setTarget(
-                enemy.index()
+            $gameMessage.add(
+                "Resposta correta!"
             );
 
-
-            // Coloca a ação no protagonista
-            actor.setAction(
-                0,
-                action
+            $gameMessage.add(
+                "CRÍTICO! Ataque matemático!"
             );
 
-            actor.setLastTarget(enemy);
+            if (actor && enemy && !enemy.isDead()) {
 
+                // =================================================
+                // CRIA A AÇÃO DO PROTAGONISTA
+                // =================================================
 
-            // =================================================
-            // AÇÃO FORÇADA DO PROTAGONISTA
-            // =================================================
+                const action =
+                    new Game_Action(actor);
 
-            BattleManager._actionForcedBattler =
-                actor;
+                action.setSkill(4);
 
-            BattleManager._inputting = false;
+                action.setTarget(
+                    enemy.index()
+                );
 
-            BattleManager.processForcedAction();
+                // Coloca a ação no protagonista
+                actor.setAction(
+                    0,
+                    action
+                );
+
+                actor.setLastTarget(enemy);
+
+                // =================================================
+                // AÇÃO FORÇADA DO PROTAGONISTA
+                // =================================================
+
+                BattleManager._actionForcedBattler =
+                    actor;
+
+                BattleManager._inputting = false;
+
+                BattleManager.processForcedAction();
+            }
+
+        // =====================================================
+        // RESPOSTA ERRADA
+        // =====================================================
+
+        } else {
+
+            $gameMessage.add(
+                "Resposta incorreta!"
+            );
+
+            $gameMessage.add(
+                "O inimigo aproveitou a oportunidade!"
+            );
+
+            if (actor && enemy && !actor.isDead()) {
+
+                // =================================================
+                // DESCOBRE O ATAQUE DO INIMIGO
+                // =================================================
+
+                const skillId =
+                    enemy.attackSkillId();
+
+                // =================================================
+                // CRIA A AÇÃO DO INIMIGO
+                // =================================================
+
+                const action =
+                    new Game_Action(enemy);
+
+                action.setSkill(
+                    skillId
+                );
+
+                action.setTarget(
+                    actor.index()
+                );
+
+                // =================================================
+                // COLOCA A AÇÃO NO INIMIGO
+                // =================================================
+
+                enemy.setAction(
+                    0,
+                    action
+                );
+
+                // =================================================
+                // AÇÃO FORÇADA DO INIMIGO
+                // =================================================
+
+                BattleManager._actionForcedBattler =
+                    enemy;
+
+                BattleManager._inputting = false;
+
+                BattleManager.processForcedAction();
+            }
         }
 
+        // =====================================================
+        // FECHA A JANELA DA QUESTÃO
+        // =====================================================
 
-    // =====================================================
-    // RESPOSTA ERRADA
-    // =====================================================
+        this._mathQuestionWindow.hide();
 
-    } else {
+        this._mathQuestionWindow.deactivate();
 
-        $gameMessage.add(
-            "Resposta incorreta!"
-        );
+        this._actorCommandWindow.hide();
 
-        $gameMessage.add(
-            "O inimigo aproveitou a oportunidade!"
-        );
+        this._actorCommandWindow.deactivate();
+    };
 
+    // ============================================================
+    // CANCELAR / VOLTAR DA JANELA DA QUESTÃO
+    // ============================================================
 
-        if (actor && enemy && !actor.isDead()) {
+    Scene_Battle.prototype.onMathCancel = function() {
+        this._mathQuestionWindow.hide();
+        this._mathQuestionWindow.deactivate();
 
-            // =================================================
-            // DESCOBRE O ATAQUE DO INIMIGO
-            // =================================================
+        // Reseta a flag de seleção de alvo
+        this._mathSelectingTarget = false;
 
-            const skillId =
-                enemy.attackSkillId();
+        // Reabre o menu de comandos do personagem
+        this._actorCommandWindow.show();
+        this._actorCommandWindow.activate();
+    };
 
+    // ============================================================
+    // CONECTA O BOTÃO DE VOLTAR DA TELA (UI) À JANELA DA QUESTÃO
+    // ============================================================
 
-            // =================================================
-            // CRIA A AÇÃO DO INIMIGO
-            // =================================================
-
-            const action =
-                new Game_Action(enemy);
-
-            action.setSkill(
-                skillId
-            );
-
-            action.setTarget(
-                actor.index()
-            );
-
-
-            // =================================================
-            // COLOCA A AÇÃO NO INIMIGO
-            // =================================================
-
-            enemy.setAction(
-                0,
-                action
-            );
-
-
-            // =================================================
-            // AÇÃO FORÇADA DO INIMIGO
-            // =================================================
-
-            BattleManager._actionForcedBattler =
-                enemy;
-
-            BattleManager._inputting = false;
-
-            BattleManager.processForcedAction();
+    const _needsCancelButton = Scene_Battle.prototype.needsCancelButton;
+    Scene_Battle.prototype.needsCancelButton = function() {
+        if (this._mathQuestionWindow && this._mathQuestionWindow.active) {
+            return true;
         }
-    }
+        return _needsCancelButton.call(this);
+    };
 
-
-    // =====================================================
-    // FECHA A JANELA DA QUESTÃO
-    // =====================================================
-
-    this._mathQuestionWindow.hide();
-
-    this._mathQuestionWindow.deactivate();
-
-    this._actorCommandWindow.hide();
-
-    this._actorCommandWindow.deactivate();
-
-};
+    const _createCancelButton = Scene_Battle.prototype.createCancelButton;
+    Scene_Battle.prototype.createCancelButton = function() {
+        _createCancelButton.call(this);
+        if (this._cancelButton) {
+            const _oldClickHandler = this._cancelButton._clickHandler;
+            this._cancelButton.setClickHandler(() => {
+                if (this._mathQuestionWindow && this._mathQuestionWindow.active) {
+                    this._mathQuestionWindow.processCancel();
+                } else if (_oldClickHandler) {
+                    _oldClickHandler();
+                }
+            });
+        }
+    };
 
 })();
