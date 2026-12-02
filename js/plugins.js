@@ -19,5 +19,6 @@ var $plugins =
 {"name":"BotaoVoltar","status":true,"description":"Altera a cor do botão de voltar (cancel) em todo o sistema.","parameters":{"red":"180","green":"-60","blue":"-60","gray":"0"}},
 {"name":"BotaoItem","status":true,"description":"Deixa o botão \"Item\" na batalha com o mesmo tamanho do botão \"Resolver Questão\".","parameters":{}},
 {"name":"BotaoLutar","status":true,"description":"Deixa o botão \"Lutar\" na batalha com a mesma proporção de altura dos botões \"Resolver Questão\" e \"Item\".","parameters":{}},
-{"name":"BotaoFugir","status":true,"description":"Deixa o botão \"Fugir\" na batalha com a mesma proporção de altura dos botões \"Lutar\", \"Resolver Questão\" e \"Item\".","parameters":{}}
+{"name":"BotaoFugir","status":true,"description":"Deixa o botão \"Fugir\" na batalha com a mesma proporção de altura dos botões \"Lutar\", \"Resolver Questão\" e \"Item\".","parameters":{}},
+{"name":"BattleStatusUI","status":true,"description":"Layout horizontal na batalha (Face na esquerda, Nome e Barras na direita) com ajuste fino dos números da vida (1080p / UI 1600x1000).","parameters":{"faceScale":"1.30","faceOffsetX":"0","faceOffsetY":"5.00","rightColumnGap":"16","nameFontSize":"34","nameOffsetY":"-20.00","gaugeWidth":"300.00","gaugeHeight":"40.00","gaugeOffsetY":"-40.00","labelFontSize":"26","valueFontSize":"30","valueOffsetX":"-1.00","valueOffsetY":"16.00"}}
 ];
