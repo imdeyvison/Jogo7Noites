@@ -1,6 +1,6 @@
 /*:
  * @target MZ
- * @plugindesc Abre a loja diretamente na compra, remove Vender, alinha o Gold, posiciona o botão Voltar e estiliza os itens (tamanho de ícone e espaçamento).
+ * @plugindesc Abre a loja diretamente na compra, remove Vender, alinha o Gold, posiciona o botão Voltar e estiliza todas as janelas com cornerRadius 14 e destaque roxo.
  * @author Deyvison
  *
  * @help LojaDireta.js
@@ -10,9 +10,11 @@
  * 2. Alinha a janela de Dinheiro (Gold) acima da janela de Ajuda, com a mesma largura do Status.
  * 3. Abaixa levemente as janelas de Compra e Status para não sobrepor o botão Voltar no topo.
  * 4. Posiciona o botão Voltar na área superior direita da tela (apenas na loja).
- * 5. Define cada box de item da lista de compra com 130px de altura e cantos arredondados (cornerRadius = 14).
- * 6. Permite ajustar o tamanho de exibição do ícone (PNG) do item e o espaçamento horizontal entre o ícone e o nome.
- * 7. Mantém a borda e o cursor de seleção (mouse/teclado) perfeitamente arredondados com cornerRadius = 14.
+ * 5. Deixa o contêiner da lista de compra transparente (apenas os cards visíveis).
+ * 6. Define cada box de item da lista de compra com 130px de altura, cantos arredondados
+ *    (cornerRadius = 14), destaque roxo (rgba(105, 45, 160, 0.95)) e borda branca.
+ * 7. Arredonda as janelas de Status (Posse), Dinheiro (Gold), Ajuda (Help) e Quantidade
+ *    com cornerRadius = 14 preservando a tonalidade original dos boxes do jogo.
  *
  * @param iconSize
  * @text Tamanho do Ícone do Item (px)
@@ -37,6 +39,14 @@
  * @max 100
  * @default 16
  * @desc Distância horizontal entre a borda esquerda do box arredondado e o ícone.
+ *
+ * @param transparentBuyContainer
+ * @text Fundo do Contêiner de Itens Transparente?
+ * @type boolean
+ * @on Sim (Apenas os cards visíveis)
+ * @off Não (Manter fundo da janela)
+ * @default true
+ * @desc Se Sim, oculta o fundo e a moldura da lista de itens, exibindo apenas os cards arredondados.
  */
 
 (() => {
@@ -53,8 +63,61 @@
     const ITEM_ICON_SIZE = Number(parameters["iconSize"] || 64);
     const ITEM_ICON_TEXT_GAP = parameters["iconTextGap"] !== undefined ? Number(parameters["iconTextGap"]) : 18;
     const ITEM_PADDING_LEFT = parameters["paddingLeft"] !== undefined ? Number(parameters["paddingLeft"]) : 16;
+    const TRANSPARENT_BUY_CONTAINER = String(parameters["transparentBuyContainer"] || "true") === "true";
 
-    // 1. Oculta comandos, posiciona o botão Voltar na área superior e inicia na compra
+    // Helper para arredondar as janelas preservando a tonalidade nativa original do box
+    function applyRoundedWindowStyle(win, margin = 2) {
+        if (!win) return;
+
+        // Mantém o fundo nativo do projeto (sem pintar de preto) e oculta apenas a borda quadrada
+        win.frameVisible = false;
+
+        if (!win._customWindowMask) {
+            win._customWindowMask = new PIXI.Graphics();
+            win.addChild(win._customWindowMask);
+            win.mask = win._customWindowMask;
+        }
+
+        if (!win._customWindowBorder) {
+            win._customWindowBorder = new PIXI.Graphics();
+            win.addChild(win._customWindowBorder);
+        }
+
+        const redrawMaskAndBorder = () => {
+            const w = win.width;
+            const h = win.height;
+            if (w <= 0 || h <= 0) return;
+
+            const rx = margin;
+            const ry = margin;
+            const rw = Math.max(1, w - margin * 2);
+            const rh = Math.max(1, h - margin * 2);
+
+            const mask = win._customWindowMask;
+            mask.clear();
+            mask.beginFill(0xffffff);
+            mask.drawRoundedRect(rx, ry, rw, rh, ITEM_CORNER_RADIUS);
+            mask.endFill();
+
+            const border = win._customWindowBorder;
+            border.clear();
+            border.lineStyle(2, 0xffffff, 0.35);
+            border.drawRoundedRect(rx + 1, ry + 1, Math.max(1, rw - 2), Math.max(1, rh - 2), ITEM_CORNER_RADIUS);
+        };
+
+        redrawMaskAndBorder();
+
+        if (!win._hasRoundedResizeHook) {
+            win._hasRoundedResizeHook = true;
+            const _onResize = win._onResize;
+            win._onResize = function() {
+                if (_onResize) _onResize.call(this);
+                redrawMaskAndBorder();
+            };
+        }
+    }
+
+    // 1. Oculta comandos, estiliza janelas auxiliares, posiciona Voltar e inicia na compra
     const _Scene_Shop_create = Scene_Shop.prototype.create;
     Scene_Shop.prototype.create = function() {
         _Scene_Shop_create.call(this);
@@ -62,6 +125,12 @@
         this._commandWindow.hide();
         this._commandWindow.deactivate();
         this._dummyWindow.hide();
+
+        // Arredonda Status (Posse), Dinheiro (Gold), Ajuda (Help) e Quantidade mantendo a cor original
+        applyRoundedWindowStyle(this._statusWindow, 2);
+        applyRoundedWindowStyle(this._goldWindow, 2);
+        applyRoundedWindowStyle(this._helpWindow, 2);
+        applyRoundedWindowStyle(this._numberWindow, 2);
 
         this.positionShopCancelButtonTop();
         this.commandBuy();
@@ -161,8 +230,18 @@
     };
 
     // =========================================================================
-    // 12. Estilização dos boxes dos itens da loja (Altura 130px + cornerRadius 14)
+    // 12. Contêiner Transparente + Estilização dos Cards (Altura 130px + cornerRadius 14 + Roxo)
     // =========================================================================
+
+    const _Window_ShopBuy_initialize = Window_ShopBuy.prototype.initialize;
+    Window_ShopBuy.prototype.initialize = function(rect) {
+        _Window_ShopBuy_initialize.call(this, rect);
+        if (TRANSPARENT_BUY_CONTAINER) {
+            this.opacity = 0;
+            this.backOpacity = 0;
+            this.frameVisible = false;
+        }
+    };
 
     Window_ShopBuy.prototype.itemHeight = function() {
         return ITEM_BOX_HEIGHT;
@@ -172,7 +251,7 @@
         return 8;
     };
 
-    // Helper para desenhar retângulo arredondado com preenchimento e borda opcional no Bitmap
+    // Helper para desenhar retângulo arredondado com preenchimento (gradiente ou sólido) e borda
     function drawRoundedRectOnBitmap(bitmap, x, y, width, height, radius, color1, color2, strokeColor, lineWidth) {
         const ctx = bitmap.context;
         const r = Math.min(radius, width / 2, height / 2);
@@ -206,21 +285,29 @@
         bitmap._baseTexture.update();
     }
 
-    // Desenha o fundo arredondado do item (e reforça a borda arredondada quando selecionado)
+    // Desenha o fundo arredondado do card usando a tonalidade nativa nos inativos e roxo no selecionado
     Window_ShopBuy.prototype.drawItemBackground = function(index) {
         const rect = this.itemRect(index);
         const isSelected = index === this.index();
-        const c1 = ColorManager.itemBackColor1();
-        const c2 = ColorManager.itemBackColor2();
-        const strokeColor = isSelected ? "rgba(255, 255, 255, 0.75)" : "rgba(255, 255, 255, 0.15)";
-        const lineWidth = isSelected ? 2 : 1;
+
+        let c1 = ColorManager.itemBackColor1();
+        let c2 = ColorManager.itemBackColor2();
+        let strokeColor = "rgba(255, 255, 255, 0.25)";
+        let lineWidth = 1.5;
+
+        if (isSelected) {
+            c1 = "rgba(105, 45, 160, 0.95)";
+            c2 = "rgba(105, 45, 160, 0.95)";
+            strokeColor = "rgba(255, 255, 255, 1)";
+            lineWidth = 3;
+        }
 
         drawRoundedRectOnBitmap(
             this.contentsBack,
-            rect.x + 1,
-            rect.y + 1,
-            rect.width - 2,
-            rect.height - 2,
+            rect.x + 2,
+            rect.y + 2,
+            rect.width - 4,
+            rect.height - 4,
             ITEM_CORNER_RADIUS,
             c1,
             c2,
@@ -229,7 +316,7 @@
         );
     };
 
-    // Redesenha os fundos ao mover o mouse ou o cursor para atualizar a borda arredondada de seleção
+    // Redesenha os cards ao mover o mouse ou o cursor para atualizar o destaque roxo e borda branca
     const _Window_ShopBuy_select = Window_ShopBuy.prototype.select;
     Window_ShopBuy.prototype.select = function(index) {
         const prevIndex = this.index();

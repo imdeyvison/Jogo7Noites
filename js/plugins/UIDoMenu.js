@@ -1,6 +1,6 @@
 /*:
  * @target MZ
- * @plugindesc Personaliza EXCLUSIVAMENTE a tela do Menu Principal (3 barrinhas): Foto, Nome, Nv, Barra de Vida, Botões Laterais e Bordas Arredondadas.
+ * @plugindesc Personaliza EXCLUSIVAMENTE a tela do Menu Principal (3 barrinhas): Foto, Nome, Nv, Barra de Vida, Botões Laterais, Contêiner Transparente e Destaque Roxo.
  * @author Deyvison
  *
  * @param --- FOTO DO PROTAGONISTA ---
@@ -192,11 +192,19 @@
  *
  * @param commandCornerRadius
  * @text Arredondamento das Bordas (px)
- * @desc Raio em pixels para arredondar os cantos dos botões e cursores no Menu Principal.
+ * @desc Raio em pixels para arredondar os cantos dos botões, cards e janelas no Menu Principal.
  * @type number
  * @min 0
  * @max 60
  * @default 14
+ *
+ * @param transparentContainers
+ * @text Contêineres Transparentes (Comandos e Status)?
+ * @desc Se ON, oculta o fundo e a moldura externa das listas, exibindo apenas os cards arredondados.
+ * @type boolean
+ * @on Sim (Apenas os cards)
+ * @off Não (Manter fundo das janelas)
+ * @default true
  *
  * @help
  * ============================================================================
@@ -207,6 +215,8 @@
  */
 
 (() => {
+    "use strict";
+
     const pluginName = document.currentScript.src.match(/([^\/]+)\.js$/)[1];
     const parameters = PluginManager.parameters(pluginName);
 
@@ -238,11 +248,12 @@
     const valueOffsetX = Number(parameters["valueOffsetX"] || 0);
     const valueOffsetY = Number(parameters["valueOffsetY"] || 0);
 
-    // Botões Laterais e Bordas
+    // Botões Laterais, Bordas e Contêineres
     const commandFontSize = Number(parameters["commandFontSize"] || 34);
     const commandItemHeight = Number(parameters["commandItemHeight"] || 130);
     const commandSpacing = Number(parameters["commandSpacing"] || 12);
     const commandCornerRadius = Number(parameters["commandCornerRadius"] !== undefined ? parameters["commandCornerRadius"] : 14);
+    const transparentContainers = String(parameters["transparentContainers"] || "true") === "true";
 
     // Trava de segurança: ativo SOMENTE na Scene_Menu
     const isInMenu = () => SceneManager._scene instanceof Scene_Menu;
@@ -252,77 +263,139 @@
         const rad = Math.max(0, Math.min(radius, Math.floor(rw / 2), Math.floor(rh / 2)));
         ctx.beginPath();
         ctx.moveTo(x + rad, y);
-        ctx.lineTo(x + rw - rad, y);
-        ctx.quadraticCurveTo(x + rw, y, x + rw, y + rad);
-        ctx.lineTo(x + rw, y + rh - rad);
-        ctx.quadraticCurveTo(x + rw, y + rh, x + rw - rad, y + rh);
-        ctx.lineTo(x + rad, y + rh);
-        ctx.quadraticCurveTo(x, y + rh, x, y + rh - rad);
-        ctx.lineTo(x, y + rad);
-        ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.arcTo(x + rw, y, x + rw, y + rh, rad);
+        ctx.arcTo(x + rw, y + rh, x, y + rh, rad);
+        ctx.arcTo(x, y + rh, x, y, rad);
+        ctx.arcTo(x, y, x + rw, y, rad);
         ctx.closePath();
     };
 
-    const drawRoundedItemBg = (win, rect) => {
-        const c1 = ColorManager.itemBackColor1();
-        const c2 = ColorManager.itemBackColor2();
+    // Desenha o card arredondado: tonalidade nativa quando inativo, roxo + borda branca quando selecionado
+    const drawRoundedItemBg = (win, index) => {
+        const rect = win.itemRect(index);
+        const isSelected = win.active && index === win.index();
+
+        const x = rect.x + 2;
+        const y = rect.y + 2;
+        const w = Math.max(1, rect.width - 4);
+        const h = Math.max(1, rect.height - 4);
+
         const ctx = win.contentsBack.context;
-
         ctx.save();
-        const grad = ctx.createLinearGradient(rect.x, rect.y, rect.x, rect.y + rect.height);
-        grad.addColorStop(0, c1);
-        grad.addColorStop(1, c2);
-        ctx.fillStyle = grad;
 
-        traceRoundedRect(ctx, rect.x, rect.y, rect.width, rect.height, commandCornerRadius);
-        ctx.fill();
-        ctx.restore();
-
-        win.contentsBack._baseTexture.update();
-    };
-
-    const refreshRoundedCursor = (win, cacheProp) => {
-        const drect = win._cursorRect.clone();
-
-        for (const child of win._cursorSprite.children) {
-            child.visible = false;
-        }
-
-        if (drect.width <= 0 || drect.height <= 0) {
-            win._cursorSprite.bitmap = null;
-            return;
-        }
-
-        const w = drect.width;
-        const h = drect.height;
-
-        if (!win[cacheProp] || win[cacheProp].width !== w || win[cacheProp].height !== h) {
-            win[cacheProp] = new Bitmap(w, h);
+        if (isSelected) {
+            ctx.fillStyle = "rgba(105, 45, 160, 0.95)";
         } else {
-            win[cacheProp].clear();
+            const c1 = ColorManager.itemBackColor1();
+            const c2 = ColorManager.itemBackColor2();
+            const grad = ctx.createLinearGradient(x, y, x, y + h);
+            grad.addColorStop(0, c1);
+            grad.addColorStop(1, c2);
+            ctx.fillStyle = grad;
         }
 
-        const ctx = win[cacheProp].context;
-        ctx.save();
-
-        const grad = ctx.createLinearGradient(0, 0, 0, h);
-        grad.addColorStop(0, "rgba(180, 220, 255, 0.28)");
-        grad.addColorStop(1, "rgba(120, 180, 255, 0.14)");
-        traceRoundedRect(ctx, 1, 1, w - 2, h - 2, commandCornerRadius);
-        ctx.fillStyle = grad;
+        traceRoundedRect(ctx, x, y, w, h, commandCornerRadius);
         ctx.fill();
 
-        traceRoundedRect(ctx, 1.5, 1.5, w - 3, h - 3, commandCornerRadius);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "rgba(210, 235, 255, 0.85)";
+        ctx.lineWidth = isSelected ? 3 : 1.5;
+        ctx.strokeStyle = isSelected ? "rgba(255, 255, 255, 1)" : "rgba(255, 255, 255, 0.25)";
         ctx.stroke();
 
         ctx.restore();
-        win[cacheProp]._baseTexture.update();
+        win.contentsBack._baseTexture.update();
+    };
 
-        win._cursorSprite.bitmap = win[cacheProp];
-        win._cursorSprite.setFrame(0, 0, w, h);
-        win._cursorSprite.move(drect.x, drect.y);
+    // Mascara o cursor nativo do MZ para acompanhar o cornerRadius sem pontas quadradas
+    const syncRoundedCursorMask = (win) => {
+        if (!win._cursorSprite) return;
+
+        const w = win._cursorRect.width;
+        const h = win._cursorRect.height;
+
+        if (w <= 0 || h <= 0) return;
+
+        if (!win._roundedCursorMask) {
+            win._roundedCursorMask = new PIXI.Graphics();
+            win._cursorSprite.addChild(win._roundedCursorMask);
+            win._cursorSprite.mask = win._roundedCursorMask;
+        }
+
+        if (win._lastRoundedMaskW !== w || win._lastRoundedMaskH !== h) {
+            win._lastRoundedMaskW = w;
+            win._lastRoundedMaskH = h;
+            win._roundedCursorMask.clear();
+            win._roundedCursorMask.beginFill(0xffffff);
+            win._roundedCursorMask.drawRoundedRect(0, 0, w, h, commandCornerRadius);
+            win._roundedCursorMask.endFill();
+        }
+    };
+
+    // Arredonda janelas auxiliares (como Window_Gold) mantendo a tonalidade nativa original
+    const applyRoundedWindowStyle = (win, margin = 2) => {
+        if (!win) return;
+
+        win.frameVisible = false;
+
+        if (!win._customWindowMask) {
+            win._customWindowMask = new PIXI.Graphics();
+            win.addChild(win._customWindowMask);
+            win.mask = win._customWindowMask;
+        }
+
+        if (!win._customWindowBorder) {
+            win._customWindowBorder = new PIXI.Graphics();
+            win.addChild(win._customWindowBorder);
+        }
+
+        const redrawMaskAndBorder = () => {
+            const w = win.width;
+            const h = win.height;
+            if (w <= 0 || h <= 0) return;
+
+            const rx = margin;
+            const ry = margin;
+            const rw = Math.max(1, w - margin * 2);
+            const rh = Math.max(1, h - margin * 2);
+
+            const mask = win._customWindowMask;
+            mask.clear();
+            mask.beginFill(0xffffff);
+            mask.drawRoundedRect(rx, ry, rw, rh, commandCornerRadius);
+            mask.endFill();
+
+            const border = win._customWindowBorder;
+            border.clear();
+            border.lineStyle(2, 0xffffff, 0.35);
+            border.drawRoundedRect(rx + 1, ry + 1, Math.max(1, rw - 2), Math.max(1, rh - 2), commandCornerRadius);
+        };
+
+        redrawMaskAndBorder();
+    };
+
+    // ========================================================================
+    // 0. CONFIGURAÇÃO DOS CONTÊINERES NA SCENE_MENU
+    // ========================================================================
+
+    const _Scene_Menu_create = Scene_Menu.prototype.create;
+    Scene_Menu.prototype.create = function() {
+        _Scene_Menu_create.call(this);
+
+        if (transparentContainers) {
+            if (this._commandWindow) {
+                this._commandWindow.opacity = 0;
+                this._commandWindow.backOpacity = 0;
+                this._commandWindow.frameVisible = false;
+            }
+            if (this._statusWindow) {
+                this._statusWindow.opacity = 0;
+                this._statusWindow.backOpacity = 0;
+                this._statusWindow.frameVisible = false;
+            }
+        }
+
+        if (this._goldWindow) {
+            applyRoundedWindowStyle(this._goldWindow, 2);
+        }
     };
 
     // ========================================================================
@@ -413,19 +486,53 @@
     const _Window_MenuStatus_drawItemBackground = Window_MenuStatus.prototype.drawItemBackground;
     Window_MenuStatus.prototype.drawItemBackground = function(index) {
         if (isInMenu()) {
-            drawRoundedItemBg(this, this.itemRect(index));
+            drawRoundedItemBg(this, index);
             return;
         }
         _Window_MenuStatus_drawItemBackground.call(this, index);
     };
 
+    const _Window_MenuStatus_select = Window_MenuStatus.prototype.select;
+    Window_MenuStatus.prototype.select = function(index) {
+        const prevIndex = this.index();
+        _Window_MenuStatus_select.call(this, index);
+        if (isInMenu() && prevIndex !== index && this.contentsBack) {
+            if (prevIndex >= 0) this.redrawItem(prevIndex);
+            if (index >= 0) this.redrawItem(index);
+        }
+    };
+
+    const _Window_MenuStatus_activate = Window_MenuStatus.prototype.activate;
+    Window_MenuStatus.prototype.activate = function() {
+        _Window_MenuStatus_activate.call(this);
+        if (isInMenu() && this.index() >= 0 && this.contentsBack) {
+            this.redrawItem(this.index());
+        }
+    };
+
+    const _Window_MenuStatus_deactivate = Window_MenuStatus.prototype.deactivate;
+    Window_MenuStatus.prototype.deactivate = function() {
+        const prevIndex = this.index();
+        _Window_MenuStatus_deactivate.call(this);
+        if (isInMenu() && prevIndex >= 0 && this.contentsBack) {
+            this.redrawItem(prevIndex);
+        }
+    };
+
     const _Window_MenuStatus_refreshCursor = Window_MenuStatus.prototype._refreshCursor;
     Window_MenuStatus.prototype._refreshCursor = function() {
-        if (isInMenu()) {
-            refreshRoundedCursor(this, "_roundedStatusCursor");
-            return;
-        }
         _Window_MenuStatus_refreshCursor.call(this);
+        if (isInMenu()) {
+            syncRoundedCursorMask(this);
+        }
+    };
+
+    const _Window_MenuStatus_updateCursor = Window_MenuStatus.prototype._updateCursor;
+    Window_MenuStatus.prototype._updateCursor = function() {
+        _Window_MenuStatus_updateCursor.call(this);
+        if (isInMenu()) {
+            syncRoundedCursorMask(this);
+        }
     };
 
     // ========================================================================
@@ -547,19 +654,53 @@
     const _Window_MenuCommand_drawItemBackground = Window_MenuCommand.prototype.drawItemBackground;
     Window_MenuCommand.prototype.drawItemBackground = function(index) {
         if (isInMenu()) {
-            drawRoundedItemBg(this, this.itemRect(index));
+            drawRoundedItemBg(this, index);
             return;
         }
         _Window_MenuCommand_drawItemBackground.call(this, index);
     };
 
+    const _Window_MenuCommand_select = Window_MenuCommand.prototype.select;
+    Window_MenuCommand.prototype.select = function(index) {
+        const prevIndex = this.index();
+        _Window_MenuCommand_select.call(this, index);
+        if (isInMenu() && prevIndex !== index && this.contentsBack) {
+            if (prevIndex >= 0) this.redrawItem(prevIndex);
+            if (index >= 0) this.redrawItem(index);
+        }
+    };
+
+    const _Window_MenuCommand_activate = Window_MenuCommand.prototype.activate;
+    Window_MenuCommand.prototype.activate = function() {
+        _Window_MenuCommand_activate.call(this);
+        if (isInMenu() && this.index() >= 0 && this.contentsBack) {
+            this.redrawItem(this.index());
+        }
+    };
+
+    const _Window_MenuCommand_deactivate = Window_MenuCommand.prototype.deactivate;
+    Window_MenuCommand.prototype.deactivate = function() {
+        const prevIndex = this.index();
+        _Window_MenuCommand_deactivate.call(this);
+        if (isInMenu() && prevIndex >= 0 && this.contentsBack) {
+            this.redrawItem(prevIndex);
+        }
+    };
+
     const _Window_MenuCommand_refreshCursor = Window_MenuCommand.prototype._refreshCursor;
     Window_MenuCommand.prototype._refreshCursor = function() {
-        if (isInMenu()) {
-            refreshRoundedCursor(this, "_roundedCursorBitmap");
-            return;
-        }
         _Window_MenuCommand_refreshCursor.call(this);
+        if (isInMenu()) {
+            syncRoundedCursorMask(this);
+        }
+    };
+
+    const _Window_MenuCommand_updateCursor = Window_MenuCommand.prototype._updateCursor;
+    Window_MenuCommand.prototype._updateCursor = function() {
+        _Window_MenuCommand_updateCursor.call(this);
+        if (isInMenu()) {
+            syncRoundedCursorMask(this);
+        }
     };
 
     // Expõe as dimensões exatas dos botões do Menu Principal para sincronizar o botão Voltar
