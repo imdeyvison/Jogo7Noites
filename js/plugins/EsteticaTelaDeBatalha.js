@@ -1,6 +1,6 @@
 /*:
  * @target MZ
- * @plugindesc Estiliza as janelas da tela de Batalha (Scene_Battle) com cornerRadius 14, escurecimento controlado e destaque roxo.
+ * @plugindesc Estiliza as janelas da tela de Batalha (Scene_Battle) com cornerRadius 14, escurecimento controlado, destaque roxo e oculta o Battle Log.
  * @author Deyvison
  *
  * @param cornerRadius
@@ -20,13 +20,21 @@
  * @default 0.40
  * @desc Quanto escurecer os boxes mantendo a tonalidade original (0.00 = padrão MZ, 0.40 = mais escuro/menos transparente).
  *
+ * @param actorCommandSpacing
+ * @text Espaçamento Entre Ações do Personagem (px)
+ * @type number
+ * @min 0
+ * @max 50
+ * @default 14
+ * @desc Distância vertical entre os botões de ação do personagem (ex: Resolver Questão, Item, Lutar, Fugir).
+ *
  * @param commandSpacing
- * @text Espaçamento Entre Comandos/Cards (px)
+ * @text Espaçamento Entre Outras Listas (px)
  * @type number
  * @min 0
  * @max 30
- * @default 6
- * @desc Distância entre os cards de comando (Lutar, Fugir, Atacar, Habilidades, Itens, Inimigos).
+ * @default 8
+ * @desc Distância entre os cards nas listas de Habilidades, Itens e Inimigos.
  *
  * @param transparentLists
  * @text Contêiner das Listas Transparente?
@@ -36,16 +44,23 @@
  * @default true
  * @desc Se Sim, oculta a moldura externa das listas de comando/habilidades/itens na batalha, exibindo só os cards arredondados.
  *
+ * @param hideBattleLog
+ * @text Ocultar Mensagens do Log de Batalha?
+ * @type boolean
+ * @on Sim (Ocultar "X ataca!", etc.)
+ * @off Não (Exibir log normalmente)
+ * @default true
+ * @desc Oculta as mensagens de narração automática da batalha (ex: "A moeda ataca!"), mantendo os números de dano e animações.
+ *
  * @help CustomBattleUI.js
  *
  * Este plugin aplica a mesma identidade visual dos menus e diálogos à Scene_Battle:
- * 1. Janelas de Status, Ajuda e Log de Batalha: cantos arredondados (cornerRadius = 14)
+ * 1. Janelas de Status e Ajuda: cantos arredondados (cornerRadius = 14)
  *    preservando a tonalidade nativa original com escurecimento controlado (darkenOpacity)
  *    e borda branca sutil.
- * 2. Comandos de Grupo (Lutar/Fugir), Comandos do Personagem (Atacar/Habilidade/Item),
- *    Lista de Habilidades, Lista de Itens e Lista de Alvos: cards arredondados com
- *    destaque roxo (rgba(105, 45, 160, 0.95)) e borda branca quando selecionados.
- * 3. Totalmente isolado: atua apenas quando SceneManager._scene instanceof Scene_Battle.
+ * 2. Comandos de Grupo e do Personagem: cards arredondados com destaque roxo e borda branca.
+ * 3. Log de Batalha (Window_BattleLog): ocultado quando hideBattleLog = true para uma
+ *    tela de combate mais limpa e direta.
  */
 
 (() => {
@@ -54,17 +69,18 @@
     const pluginName = "CustomBattleUI";
     const parameters = PluginManager.parameters(pluginName);
 
-    const CORNER_RADIUS     = parameters["cornerRadius"] !== undefined ? Number(parameters["cornerRadius"]) : 14;
-    const DARKEN_OPACITY    = parameters["darkenOpacity"] !== undefined ? Number(parameters["darkenOpacity"]) : 0.00;
-    const COMMAND_SPACING   = parameters["commandSpacing"] !== undefined ? Number(parameters["commandSpacing"]) : 6;
-    const TRANSPARENT_LISTS = String(parameters["transparentLists"] || "true") === "true";
+    const CORNER_RADIUS         = parameters["cornerRadius"] !== undefined ? Number(parameters["cornerRadius"]) : 14;
+    const DARKEN_OPACITY        = parameters["darkenOpacity"] !== undefined ? Number(parameters["darkenOpacity"]) : 0.40;
+    const ACTOR_COMMAND_SPACING = parameters["actorCommandSpacing"] !== undefined ? Number(parameters["actorCommandSpacing"]) : 14;
+    const COMMAND_SPACING       = parameters["commandSpacing"] !== undefined ? Number(parameters["commandSpacing"]) : 8;
+    const TRANSPARENT_LISTS     = String(parameters["transparentLists"] || "true") === "true";
+    const HIDE_BATTLE_LOG       = String(parameters["hideBattleLog"] || "true") === "true";
 
     // Trava de segurança: ativo SOMENTE na Scene_Battle
     function isInBattle() {
         return SceneManager._scene instanceof Scene_Battle;
     }
 
-    // Verifica de forma segura quantos itens a janela possui sem quebrar antes da inicialização das listas
     function safeMaxItems(win) {
         if (!win) return 0;
         if (win instanceof Window_Command && !win._list) return 0;
@@ -87,7 +103,6 @@
         ctx.closePath();
     }
 
-    // Arredonda janelas estruturais (Status, Ajuda, Log) mantendo tonalidade nativa + escurecimento
     function syncRoundedBattleShell(win, margin = 2) {
         if (!win) return;
 
@@ -146,7 +161,6 @@
         }
     }
 
-    // Desenha o card arredondado de cada item/botão na batalha
     function drawRoundedBattleCard(win, index) {
         if (!win || !win.contentsBack) return;
         const maxItems = safeMaxItems(win);
@@ -193,7 +207,6 @@
         win.contentsBack._baseTexture.update();
     }
 
-    // Mascara o cursor nativo do MZ para acompanhar o cornerRadius sem pontas quadradas
     function syncRoundedBattleCursor(win) {
         if (!win || !win._cursorSprite) return;
 
@@ -217,8 +230,7 @@
         }
     }
 
-    // Aplica o comportamento de cards arredondados + destaque roxo em qualquer classe de lista da batalha
-    function applyBattleListHooks(WindowClass, transparentContainer = true) {
+    function applyBattleListHooks(WindowClass, transparentContainer = true, customSpacing = COMMAND_SPACING) {
         if (!WindowClass || !WindowClass.prototype) return;
 
         const _init = WindowClass.prototype.initialize;
@@ -237,12 +249,12 @@
 
         const _rowSpacing = WindowClass.prototype.rowSpacing;
         WindowClass.prototype.rowSpacing = function() {
-            return isInBattle() ? COMMAND_SPACING : _rowSpacing.call(this);
+            return isInBattle() ? customSpacing : _rowSpacing.call(this);
         };
 
         const _colSpacing = WindowClass.prototype.colSpacing;
         WindowClass.prototype.colSpacing = function() {
-            return isInBattle() ? COMMAND_SPACING : _colSpacing.call(this);
+            return isInBattle() ? customSpacing : _colSpacing.call(this);
         };
 
         const _drawItemBackground = WindowClass.prototype.drawItemBackground;
@@ -305,11 +317,11 @@
     // =========================================================================
     // 1. APLICAR CARDS ARREDONDADOS + DESTAQUE ROXO NAS LISTAS DE BATALHA
     // =========================================================================
-    applyBattleListHooks(Window_PartyCommand, TRANSPARENT_LISTS);   // Lutar / Fugir
-    applyBattleListHooks(Window_ActorCommand, TRANSPARENT_LISTS);   // Atacar / Habilidades / Defender / Itens
-    applyBattleListHooks(Window_BattleSkill, TRANSPARENT_LISTS);    // Lista de Habilidades em Batalha
-    applyBattleListHooks(Window_BattleItem, TRANSPARENT_LISTS);     // Lista de Itens em Batalha
-    applyBattleListHooks(Window_BattleEnemy, TRANSPARENT_LISTS);    // Seleção de Inimigos
+    applyBattleListHooks(Window_PartyCommand, TRANSPARENT_LISTS, ACTOR_COMMAND_SPACING);
+    applyBattleListHooks(Window_ActorCommand, TRANSPARENT_LISTS, ACTOR_COMMAND_SPACING);
+    applyBattleListHooks(Window_BattleSkill, TRANSPARENT_LISTS, COMMAND_SPACING);
+    applyBattleListHooks(Window_BattleItem, TRANSPARENT_LISTS, COMMAND_SPACING);
+    applyBattleListHooks(Window_BattleEnemy, TRANSPARENT_LISTS, COMMAND_SPACING);
 
     // =========================================================================
     // 2. JANELA DE STATUS DOS PERSONAGENS EM BATALHA (Window_BattleStatus)
@@ -370,7 +382,13 @@
     Scene_Battle.prototype.createLogWindow = function() {
         _Scene_Battle_createLogWindow.call(this);
         if (this._logWindow) {
-            syncRoundedBattleShell(this._logWindow, 2);
+            if (HIDE_BATTLE_LOG) {
+                this._logWindow.visible = false;
+                this._logWindow.opacity = 0;
+                this._logWindow.contentsOpacity = 0;
+            } else {
+                syncRoundedBattleShell(this._logWindow, 2);
+            }
         }
     };
 
@@ -378,6 +396,12 @@
     Window_BattleLog.prototype.update = function() {
         _Window_BattleLog_update.call(this);
         if (isInBattle()) {
+            if (HIDE_BATTLE_LOG) {
+                this.visible = false;
+                this.opacity = 0;
+                this.contentsOpacity = 0;
+                return;
+            }
             if (this._battleWindowBorder) {
                 this._battleWindowBorder.visible = this.visible && this._lines && this._lines.length > 0;
             }
