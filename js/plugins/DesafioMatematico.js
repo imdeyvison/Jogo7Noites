@@ -696,4 +696,30 @@
         }
     };
 
+// ============================================================
+    // FECHAR JANELA DA QUESTÃO (COMPATIBILIDADE COM BOTÃO VOLTAR)
+    // ============================================================
+
+    Scene_Battle.prototype.fecharJanelaQuestao = function() {
+        if (this._mathQuestionWindow && (this._mathQuestionWindow.visible || this._mathQuestionWindow.active)) {
+            this.onMathCancel();
+        }
+    };
+
+    const _Scene_Battle_startPartyCommandSelection = Scene_Battle.prototype.startPartyCommandSelection;
+    Scene_Battle.prototype.startPartyCommandSelection = function() {
+        _Scene_Battle_startPartyCommandSelection.call(this);
+
+        // Garante que a janela da pergunta e seleção de alvo fechem ao voltar para Lutar/Fugir
+        if (this._mathQuestionWindow) {
+            this._mathQuestionWindow.hide();
+            this._mathQuestionWindow.deactivate();
+        }
+        if (this._enemyWindow && this._mathSelectingTarget) {
+            this._enemyWindow.hide();
+            this._enemyWindow.deactivate();
+            this._mathSelectingTarget = false;
+        }
+    };
+
 })();
