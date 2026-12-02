@@ -470,6 +470,13 @@
         );
 
         // =====================================================
+        // GARANTE QUE OS BOTÕES DE COMANDO FIQUEM OCULTOS
+        // =====================================================
+
+        this._actorCommandWindow.hide();
+        this._actorCommandWindow.deactivate();
+
+        // =====================================================
         // ABRE A QUESTÃO
         // =====================================================
 
@@ -722,4 +729,18 @@
         }
     };
 
+    // ============================================================
+    // IMPEDE QUE OS BOTÕES REAPAREÇAM ENQUANTO A PERGUNTA ESTIVER ABERTA
+    // ============================================================
+
+    const _Scene_Battle_update = Scene_Battle.prototype.update;
+    Scene_Battle.prototype.update = function() {
+        _Scene_Battle_update.call(this);
+
+        if (this._mathQuestionWindow && this._mathQuestionWindow.visible) {
+            if (this._actorCommandWindow && this._actorCommandWindow.visible) {
+                this._actorCommandWindow.hide();
+            }
+        }
+    };
 })();
