@@ -837,4 +837,181 @@ Scene_Item.prototype.hideItemUseOverlay = function() {
         _Window_ItemList_updateCursor.call(this);
         syncRoundedCursorMask(this);
     };
+
+ // =========================================================================
+    // 4. Aplicação, Largura Reduzida, HelpWindow Oculta e Confirmação na Batalha
+    // =========================================================================
+
+    const _Scene_Battle_createAllWindows = Scene_Battle.prototype.createAllWindows;
+    Scene_Battle.prototype.createAllWindows = function() {
+        _Scene_Battle_createAllWindows.call(this);
+        this.createBattleItemUseOverlay();
+        this.createBattleItemUseConfirmWindow();
+    };
+
+    const _Scene_Battle_createHelpWindow = Scene_Battle.prototype.createHelpWindow;
+    Scene_Battle.prototype.createHelpWindow = function() {
+        _Scene_Battle_createHelpWindow.call(this);
+        this._helpWindow.hide();
+        this._helpWindow.visible = false;
+        this._helpWindow.opacity = 0;
+        this._helpWindow.backOpacity = 0;
+        this._helpWindow.contentsOpacity = 0;
+        this._helpWindow.frameVisible = false;
+    };
+
+    const _Scene_Battle_commandItem = Scene_Battle.prototype.commandItem;
+    Scene_Battle.prototype.commandItem = function() {
+        _Scene_Battle_commandItem.call(this);
+        if (this._helpWindow) {
+            this._helpWindow.hide();
+            this._helpWindow.visible = false;
+        }
+    };
+
+    Scene_Battle.prototype.itemWindowRect = function() {
+        const ww = Math.min(1200, Graphics.boxWidth - 80);
+        const wx = Math.floor((Graphics.boxWidth - ww) / 2);
+
+        const visibleRows = 2;
+        const rowSpacing = 8;
+        const paddingTotal = $gameSystem.windowPadding() * 2;
+        const desiredHeight = (visibleRows * ITEM_BOX_HEIGHT) + ((visibleRows - 1) * rowSpacing) + paddingTotal;
+
+        const topLimit = 24;
+        const maxBottom = Graphics.boxHeight - 16;
+        const wh = Math.min(desiredHeight, maxBottom - topLimit);
+        const wy = Math.min(topLimit, maxBottom - wh);
+
+        return new Rectangle(wx, wy, ww, wh);
+    };
+
+    const _Window_BattleItem_show = Window_BattleItem.prototype.show;
+    Window_BattleItem.prototype.show = function() {
+        _Window_BattleItem_show.call(this);
+        this.refresh();
+    };
+
+    // --- Camada de Desfoque (BlurFilter) + Escurecimento na Batalha ---
+    Scene_Battle.prototype.createBattleItemUseOverlay = function() {
+        this._battleItemBlurFilter = new PIXI.filters.BlurFilter();
+        this._battleItemBlurFilter.blur = MODAL_BLUR_STRENGTH || 10;
+        this._battleItemBlurFilter.quality = 4;
+        this._battleItemBlurFilter.autoFit = true;
+
+        this._battleItemBlurSprite = new Sprite();
+        this._battleItemBlurSprite.visible = false;
+        this._battleItemBlurSprite.filters = [this._battleItemBlurFilter];
+        this.addChild(this._battleItemBlurSprite);
+
+        this._battleItemDimSprite = new Sprite(new Bitmap(Graphics.width, Graphics.height));
+        this._battleItemDimSprite.bitmap.fillAll("#000000");
+        this._battleItemDimSprite.opacity = 70;
+        this._battleItemDimSprite.visible = false;
+        this.addChild(this._battleItemDimSprite);
+    };
+
+    Scene_Battle.prototype.showBattleItemUseOverlay = function() {
+        if (!this._battleItemBlurSprite) return;
+
+        const prevConfirmVisible = this._battleItemConfirmWindow ? this._battleItemConfirmWindow.visible : false;
+
+        this._battleItemBlurSprite.visible = false;
+        if (this._battleItemDimSprite) this._battleItemDimSprite.visible = false;
+        if (this._battleItemConfirmWindow) this._battleItemConfirmWindow.visible = false;
+
+        if (this._battleItemBlurSprite.bitmap) {
+            this._battleItemBlurSprite.bitmap.destroy();
+        }
+        this._battleItemBlurSprite.bitmap = Bitmap.snap(this);
+        this._battleItemBlurSprite.visible = true;
+        if (this._battleItemDimSprite) this._battleItemDimSprite.visible = true;
+
+        if (this._battleItemConfirmWindow) this._battleItemConfirmWindow.visible = prevConfirmVisible;
+    };
+
+    Scene_Battle.prototype.hideBattleItemUseOverlay = function() {
+        if (this._battleItemBlurSprite) {
+            this._battleItemBlurSprite.visible = false;
+            if (this._battleItemBlurSprite.bitmap) {
+                this._battleItemBlurSprite.bitmap.destroy();
+                this._battleItemBlurSprite.bitmap = null;
+            }
+        }
+        if (this._battleItemDimSprite) {
+            this._battleItemDimSprite.visible = false;
+        }
+    };
+
+    // --- Janela de Confirmação "Usar [Item]? Sim / Não" na Batalha ---
+    Scene_Battle.prototype.createBattleItemUseConfirmWindow = function() {
+        const ww = 600;
+        const wh = 290;
+        const wx = Math.floor((Graphics.width - ww) / 2);
+        const wy = Math.floor((Graphics.height - wh) / 2);
+        const rect = new Rectangle(wx, wy, ww, wh);
+
+        this._battleItemConfirmWindow = new Window_ItemUseConfirm(rect);
+        this._battleItemConfirmWindow.setHandler("yes", this.onBattleItemConfirmYes.bind(this));
+        this._battleItemConfirmWindow.setHandler("no", this.onBattleItemConfirmCancel.bind(this));
+        this._battleItemConfirmWindow.setHandler("cancel", this.onBattleItemConfirmCancel.bind(this));
+
+        this.addChild(this._battleItemConfirmWindow);
+    };
+
+    // Intercepta a escolha do item na batalha para abrir a confirmação
+    const _Scene_Battle_onItemOk = Scene_Battle.prototype.onItemOk;
+    Scene_Battle.prototype.onItemOk = function() {
+        const item = this._itemWindow.item();
+        if (item) {
+            this._pendingBattleItem = item;
+            this._itemWindow.deactivate();
+            this._battleItemConfirmWindow.setItem(item);
+            this.showBattleItemUseOverlay();
+            this._battleItemConfirmWindow.show();
+            this._battleItemConfirmWindow.activate();
+            return;
+        }
+        _Scene_Battle_onItemOk.call(this);
+    };
+
+    Scene_Battle.prototype.onBattleItemConfirmYes = function() {
+        const item = this._pendingBattleItem || this._itemWindow.item();
+        const action = BattleManager.inputtingAction();
+
+        this._battleItemConfirmWindow.hide();
+        this._battleItemConfirmWindow.deactivate();
+        this.hideBattleItemUseOverlay();
+        this._pendingBattleItem = null;
+
+        if (item && action) {
+            action.setItem(item.id);
+            $gameParty.setLastItem(item);
+
+            // Define o personagem principal (líder da party) como alvo direto
+            const targetIndex = Math.max(0, $gameParty.members().indexOf($gameParty.leader()));
+            action.setTarget(targetIndex);
+
+            // Fecha a janela de itens e avança o turno sem abrir seleção de alvo
+            this._itemWindow.hide();
+            this._itemWindow.deactivate();
+            this.selectNextCommand();
+        } else {
+            this._itemWindow.activate();
+        }
+    };
+
+    Scene_Battle.prototype.onBattleItemConfirmCancel = function() {
+        this._battleItemConfirmWindow.hide();
+        this._battleItemConfirmWindow.deactivate();
+        this.hideBattleItemUseOverlay();
+        this._pendingBattleItem = null;
+        this._itemWindow.activate();
+    };
+
+    const _Scene_Battle_terminate = Scene_Battle.prototype.terminate;
+    Scene_Battle.prototype.terminate = function() {
+        this.hideBattleItemUseOverlay();
+        _Scene_Battle_terminate.call(this);
+    };
 })();
