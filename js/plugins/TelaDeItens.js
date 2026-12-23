@@ -236,8 +236,8 @@
         ctx.imageSmoothingEnabled = prevSmooth;
     }
 
-    // =========================================================================
-    // Notificação Visual Temporária (Toast) para Efeito do Item
+ // =========================================================================
+    // Notificação Visual Temporária (Toast) — Superior Direita + Padrão Estético
     // =========================================================================
 
     function Sprite_ItemEffectToast() {
@@ -249,26 +249,28 @@
 
     Sprite_ItemEffectToast.prototype.initialize = function() {
         Sprite.prototype.initialize.call(this);
-        this.bitmap = new Bitmap(560, 74);
-        this.anchor.set(0.5, 0.5);
-        this.x = Math.floor(Graphics.width / 2);
-        this.y = Math.floor(Graphics.height / 2);
+        this.bitmap = new Bitmap(620, 96);
+        this.anchor.set(1, 0); // Ancorado no canto superior direito
+        this.x = Graphics.width - 32;
+        this.y = 78; // Logo abaixo da área do botão Voltar
+        this._baseY = 78;
         this.opacity = 0;
         this._timer = 0;
-        this._baseY = Math.floor(Graphics.height / 2);
         this.visible = false;
     };
 
-    Sprite_ItemEffectToast.prototype.showMessage = function(text, accentColor = "rgba(105, 45, 160, 0.96)") {
+    Sprite_ItemEffectToast.prototype.showMessage = function(text, accentColor = "rgba(105, 45, 160, 0.95)") {
         const bmp = this.bitmap;
         bmp.clear();
 
         bmp.fontFace = $gameSystem.mainFontFace();
-        bmp.fontSize = 24;
+        bmp.fontSize = 30;
         const textWidth = bmp.measureTextWidth(text);
-        const boxW = Math.max(280, Math.min(bmp.width - 12, textWidth + 64));
-        const boxH = 56;
-        const boxX = Math.floor((bmp.width - boxW) / 2);
+
+        const pad = 4;
+        const boxW = Math.max(280, Math.min(bmp.width - pad * 2, textWidth + 64));
+        const boxH = 68; // Mesma altura dos botões do UIdoMenu
+        const boxX = bmp.width - boxW - pad; // Alinhado à direita do bitmap
         const boxY = Math.floor((bmp.height - boxH) / 2);
 
         drawRoundedRectOnBitmap(
@@ -277,15 +279,15 @@
             boxY,
             boxW,
             boxH,
-            ITEM_CORNER_RADIUS,
-            accentColor,
-            "rgba(24, 18, 42, 0.94)",
-            "rgba(255, 255, 255, 0.92)",
-            2.5
+            ITEM_CORNER_RADIUS, // 14px
+            accentColor,        // Roxo sólido (ou vinho em erro)
+            accentColor,        // Sem gradiente escuro extra, igual aos botões selecionados
+            "rgba(255, 255, 255, 1)", // Borda branca nítida
+            3
         );
 
         bmp.textColor = "#ffffff";
-        bmp.outlineColor = "rgba(0, 0, 0, 0.65)";
+        bmp.outlineColor = "rgba(0, 0, 0, 0.55)";
         bmp.outlineWidth = 3;
         bmp.drawText(text, boxX, boxY, boxW, boxH, "center");
 
